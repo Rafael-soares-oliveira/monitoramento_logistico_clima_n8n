@@ -1,0 +1,41 @@
+[project]
+name = "wheather-n8n"
+version = "0.1.0"
+description = "Sistema de monitoramento e risco logístico"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "pydantic>=2.12.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.1",
+    "pytest-cov>=7.0.0",
+    "pytest-html>=4.1.1",
+    "ruff>=0.14.5",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = "src"
+# -v: Verbose
+# -ra: Resumo extra no final
+# --cov=src: Monitora a cobertura de código apenas dentro da pasta src
+# --cov-report=html: Cria um site navegável mostrando linha por linha o que foi testado
+# --html=reports/report.html: Gera um relatório simples de quais testes passaram
+addopts = "-v -ra --cov=src --cov-report=html --html=reports/report.html"
+
+[tool.ruff]
+line-length = 88
+target-version = "py313"
+
+[tool.ruff.lint]
+select = [
+    "E", # Style
+    "F", # Flakes
+    "I", # Imports
+    "UP", # Upgrade
+    "B" # Bugbear
+]
+ignore = []

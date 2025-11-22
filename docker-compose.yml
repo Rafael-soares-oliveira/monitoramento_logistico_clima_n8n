@@ -1,0 +1,31 @@
+services:
+  n8n:
+    build: .
+    container_name: weather_n8n
+    restart: always
+    ports:
+      - "5678:5678"
+    env_file:
+      - .env
+    environment:
+    # Define se os cookies de sessão devem ser enviados apenas através de conexões HTTPS.
+    # false porque está rodando localmente.
+      - N8N_SECURE_COOKIE=false
+      - N8N_HOST=localhost
+      - GENERIC_TIMEZONE=America/Sao_Paulo
+      - TZ=America/Sao_Paulo
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true # Força o n8n a corrigir as permissões de leitura/escrita do arquivo config
+      - DB_SQLITE_POOL_SIZE=5 # Número de conexões de leitura simultânea no dbd interno
+      - N8N_RUNNERS_ENABLED=true # Ativa a nova arquitetura de Task Runners do n8n
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false # Controla se os workflows podem ler as variáveis de ambiente do sistema
+      - N8N_GIT_NODE_DISABLE_BARE_REPOS=true # Desativa o suporte a repositórios Git "Bare"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./src:/data/src
+      - ./pyproject.toml:/data/pyproject.toml
+      - ./uv.lock:/data/uv.lock
+      - ./ruff.toml:/data/ruff.toml
+      - ./logs:/data/logs
+
+volumes:
+  n8n_data:

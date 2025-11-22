@@ -1,0 +1,32 @@
+# Python-generated files
+__pycache__/
+.pytest_cache/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# .vscode
+.vscode
+
+# Logs
+logs/
+
+# Environments
+.env
+
+# ruff.toml
+ruff.toml/
+
+# reports
+reports/**
+
+# tests
+.coverage
+
+# n8n files
+.n8n

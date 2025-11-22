@@ -1,0 +1,269 @@
+{
+  "name": "Weather Logistic",
+  "nodes": [
+    {
+      "parameters": {
+        "url": "https://geocode.maps.co/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "street",
+              "value": "={{ $env[\"STREET_NAME\"] }}"
+            },
+            {
+              "name": "city",
+              "value": "={{ $env[\"CITY_NAME\"] }}"
+            },
+            {
+              "name": "state",
+              "value": "={{ $env[\"STATE_NAME\"] }}"
+            },
+            {
+              "name": "country",
+              "value": "={{ $env[\"COUNTRY_NAME\"] }}"
+            },
+            {
+              "name": "api_key",
+              "value": "={{ $env[\"GEOCODE_API\"] }}"
+            },
+            {
+              "name": "limit",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -48,
+        0
+      ],
+      "id": "432914f6-338d-4615-a351-6c0a4ed4c028",
+      "name": "HTTP Request - Geocoding"
+    },
+    {
+      "parameters": {
+        "url": "https://api.open-meteo.com/v1/forecast",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "latitude",
+              "value": "={{ $json.lat }}"
+            },
+            {
+              "name": "longitude",
+              "value": "={{ $json.lon }}"
+            },
+            {
+              "name": "current",
+              "value": "temperature_2m,weather_code,wind_speed_10m,precipitation,precipitation_probability"
+            },
+            {
+              "name": "wind_speed_unit",
+              "value": "kmh"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        160,
+        0
+      ],
+      "id": "a843fe91-ffb5-44cc-a2ce-de03f7942cc6",
+      "name": "HTTP Request - Forecast"
+    },
+    {
+      "parameters": {
+        "command": "=cd /data && uv run python -m src.weather_logic '{{JSON.stringify({\n  \"city_name\": [\n    $('HTTP Request - Geocoding').item.json.address.city_district,\n    $('HTTP Request - Geocoding').item.json.address.city,\n    $('HTTP Request - Geocoding').item.json.address.state\n  ].filter(Boolean).join(\", \"),\n  \"weather_code\": $json.current.weather_code,\n  \"wind_speed_kmh\": $json.current.wind_speed_10m,\n  \"temperature_celsius\": $json.current.temperature_2m,\n  \"precipitation_probability\": $json.current.precipitation_probability,\n  \"precipitation_mm\": $json.current.precipitation\n})}}'"
+      },
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        368,
+        0
+      ],
+      "id": "cf838eef-5e77-4929-8f52-e651ab76a2c1",
+      "name": "Weather Logic Python"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "python",
+        "pythonCode": "# Loop over input items and add a new field called 'myNewField' to the JSON of each one\nimport json\n\nstdout_content = _input.item.json.stdout\nparsed_data = json.loads(stdout_content)\nreturn parsed_data"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        0
+      ],
+      "id": "10fe72cf-3622-4625-a282-80caefc46019",
+      "name": "Parsed Data"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "96217fc5-147d-43a7-9140-29c4a38a3b65",
+              "leftValue": "={{ $json.should_alert }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        784,
+        0
+      ],
+      "id": "969f930a-f98a-4902-b5c0-c696717887e9",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env[\"TELEGRAM_CHAT_ID\"] }}",
+        "text": "=🚨 <b>ALERTA METEOROLÓGICO</b> 🚨\n\n📍 <b>Local:</b> {{ [\n    $('HTTP Request - Geocoding').item.json.address.city_district,\n    $('HTTP Request - Geocoding').item.json.address.city,\n    $('HTTP Request - Geocoding').item.json.address.state\n  ].filter(Boolean).join(\", \") }}\n\n⚠️ <b>Nível:</b> {{ $('Parsed Data').item.json.risk_level }}\n\n📝 <b>Mensagem:</b>\n{{ $('Parsed Data').item.json.message }}\n\n🛡️ <b>Ação Logística:</b>\n{{ $('Parsed Data').item.json.logistics_action }}\n\n🌧️ Chuva: {{ $('HTTP Request - Forecast').item.json.current.precipitation }}mm ({{ $('HTTP Request - Forecast').item.json.current.precipitation_probability }}%)\n\n💨 Vento: {{ $('HTTP Request - Forecast').item.json.current.wind_speed_10m }}km/h",
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        992,
+        -96
+      ],
+      "id": "9bca311e-7490-4cba-9a95-d3b7b5c00382",
+      "name": "Send a text message",
+      "webhookId": "063f5a48-6673-4ab0-bbbd-4303789fb5b2",
+      "credentials": {
+        "telegramApi": {
+          "id": "dyMAn3fOf5xga6yS",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -256,
+        0
+      ],
+      "id": "73aece8a-77e5-4326-ac2e-44bf423b9600",
+      "name": "Schedule Trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "HTTP Request - Geocoding": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - Forecast",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Forecast": {
+      "main": [
+        [
+          {
+            "node": "Weather Logic Python",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weather Logic Python": {
+      "main": [
+        [
+          {
+            "node": "Parsed Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsed Data": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - Geocoding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "7bf1dc1f-79d3-4309-969a-3bfbd2587cbf",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "749a979233fe428164f93fdc99a6f1f1fd815a55a030abc7de312c4237436063"
+  },
+  "id": "vq9T9lU0z6wTFz1f",
+  "tags": []
+}
